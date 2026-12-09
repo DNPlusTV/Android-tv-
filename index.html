@@ -53,6 +53,23 @@
       font-weight: 900;
       color: var(--cyan);
     }
+    .btn-gear {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .btn-gear:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
     .wrap {
       max-width: 440px;
       margin: 24px auto;
@@ -167,12 +184,13 @@
       <button type="button" class="btn-back" id="btnVolverInicio" aria-label="Volver a Inicio">‹</button>
       <span class="brand">DNPlus Perfil</span>
     </div>
+    <button type="button" class="btn-gear" id="btnConfigPerfil" aria-label="Configuración de perfil" title="Configuración">⚙</button>
   </header>
 
   <main class="wrap">
     <section class="card" id="registerCard">
       <h1 class="card-title">Crear perfil</h1>
-      <p class="card-sub">Solo tu nombre y correo para guardar tu cuenta.</p>
+      <p class="card-sub">Solo se pide una vez: nombre y correo para tu cuenta.</p>
 
       <form id="profileForm" novalidate>
         <div class="field">
@@ -203,17 +221,22 @@
   <script>
     const STORAGE_PERFIL = "dnplus_perfil_correo_v1";
     const REF_INICIO = "Inicio_4.html";
+    const REF_PERFIL = "Perfil.html";
 
-    function irAInicio() {
+    function navegarHacia(destino) {
       try {
-        localStorage.setItem("dnplus_active_view", REF_INICIO);
+        localStorage.setItem("dnplus_active_view", destino);
       } catch (e) {}
       try {
         if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: "DNPLUS_NAVIGATE", target: REF_INICIO }, "*");
+          window.parent.postMessage({ type: "DNPLUS_NAVIGATE", target: destino }, "*");
         }
       } catch (e) {}
-      window.location.href = REF_INICIO;
+      window.location.href = destino;
+    }
+
+    function irAInicio() {
+      navegarHacia(REF_INICIO);
     }
 
     function leerPerfil() {
@@ -261,6 +284,14 @@
 
     document.getElementById("btnVolverInicio").onclick = irAInicio;
     document.getElementById("btnIrInicio").onclick = irAInicio;
+    document.getElementById("btnConfigPerfil").onclick = () => {
+      const perfil = leerPerfil();
+      if (perfil && perfil.correo) {
+        pintarVista();
+      } else {
+        navegarHacia(REF_PERFIL);
+      }
+    };
 
     document.getElementById("profileForm").onsubmit = (ev) => {
       ev.preventDefault();
@@ -280,6 +311,7 @@
       errEl.textContent = "";
       guardarPerfil({ nombre, correo, creadoEn: Date.now() });
       pintarVista();
+      irAInicio();
     };
 
     document.getElementById("btnEditar").onclick = () => {
