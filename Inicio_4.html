@@ -37,18 +37,48 @@
       flex-direction: column;
     }
 
-    /* CARRUSEL ARRIBA COMPACTO */
+    /* CARRUSEL ARRIBA UN POQUITO MÁS ALTO */
     .hero-wrap {
       position: relative;
       width: 100%;
-      height: 30dvh;
-      min-height: 92px;
-      max-height: 132px;
+      height: 36dvh;
+      min-height: 112px;
+      max-height: 162px;
       flex: 0 0 auto;
       z-index: 5;
       background: #050811;
     }
     .hero-wrap.hidden { display: none; }
+
+    /* ÍCONO CONFIGURACIÓN ARRIBA EN LA ESQUINA DERECHA ENCIMA DEL CARRUSEL */
+    .hero-gear-btn {
+      position: absolute;
+      top: 10px;
+      right: 14px;
+      z-index: 10;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(7, 11, 20, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #ffffff;
+      font-size: 1rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+      transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .hero-gear-btn:hover,
+    .hero-gear-btn:active {
+      color: var(--cyan);
+      border-color: var(--cyan);
+      transform: scale(1.06);
+    }
 
     .hero-carousel {
       position: relative;
@@ -75,10 +105,10 @@
       left: 0;
       right: 0;
       bottom: 0;
-      padding: 10px 16px 5px;
+      padding: 12px 16px 6px;
       background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.9));
       font-weight: 700;
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
     }
 
@@ -445,8 +475,9 @@
 </head>
 <body>
   <div class="tv-root" id="tvRoot">
-    <!-- CARRUSEL ARRIBA COMPACTO -->
+    <!-- CARRUSEL ARRIBA UN POQUITO MÁS ALTO + CONFIGURACIÓN EN ESQUINA DERECHA -->
     <div class="hero-wrap" id="heroWrap">
+      <button type="button" class="hero-gear-btn" id="btnHeroPerfil" title="Perfil y plan 7 días gratis" aria-label="Configuración y Perfil">⚙</button>
       <div class="hero-carousel" id="carruselHero"></div>
     </div>
 
@@ -527,6 +558,9 @@
 
   <script>
     const FAV_PELIS_KEY = "dnplus_fav_pelis_v1";
+    const REF_PERFIL = "Perfil.html";
+    const REF_TV = "Tv_2.html";
+
     const PELICULAS = [
       {
         titulo: "Idiocracia",
@@ -606,16 +640,24 @@
       renderGridPeliculas();
     }
 
-    function irAPantallaCanalesTv() {
+    function navegarA(destino) {
       try {
-        localStorage.setItem("dnplus_active_view", "Tv_2.html");
+        localStorage.setItem("dnplus_active_view", destino);
       } catch (e) {}
       try {
         if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: "DNPLUS_NAVIGATE", target: "Tv_2.html" }, "*");
+          window.parent.postMessage({ type: "DNPLUS_NAVIGATE", target: destino }, "*");
         }
       } catch (e) {}
-      window.location.href = "Tv_2.html";
+      window.location.href = destino;
+    }
+
+    function irAPantallaCanalesTv() {
+      navegarA(REF_TV);
+    }
+
+    function irAPantallaPerfil() {
+      navegarA(REF_PERFIL);
     }
 
     function mostrarLoaderPeli(texto = "Cargando...", sub = "Preparando reproducción...") {
@@ -765,7 +807,7 @@
     }
 
     document.getElementById("tvRoot").addEventListener("click", (ev) => {
-      if (ev.target.closest(".player-bottom-bar, .tv-top-mini, .hero-slide, .peli-card, .tv-dock-row, .tv-search-strip")) return;
+      if (ev.target.closest(".player-bottom-bar, .tv-top-mini, .hero-slide, .hero-gear-btn, .peli-card, .tv-dock-row, .tv-search-strip")) return;
       const bar = document.getElementById("playerBottomBar");
       const top = document.getElementById("tvTopMini");
       if (bar.classList.contains("shown") && !fijadoBarra) {
@@ -776,6 +818,11 @@
         mostrarBarraControlesTemporal();
       }
     });
+
+    document.getElementById("btnHeroPerfil").onclick = (ev) => {
+      ev.stopPropagation();
+      irAPantallaPerfil();
+    };
 
     document.getElementById("dockBuscar").onclick = () => {
       const strip = document.getElementById("tvSearchStrip");
