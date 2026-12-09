@@ -202,17 +202,18 @@
 
   <script>
     const STORAGE_PERFIL = "dnplus_perfil_correo_v1";
+    const REF_INICIO = "Inicio_4.html";
 
     function irAInicio() {
       try {
-        localStorage.setItem("dnplus_active_view", "index.html");
+        localStorage.setItem("dnplus_active_view", REF_INICIO);
       } catch (e) {}
       try {
         if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ type: "DNPLUS_NAVIGATE", target: "index.html" }, "*");
+          window.parent.postMessage({ type: "DNPLUS_NAVIGATE", target: REF_INICIO }, "*");
         }
       } catch (e) {}
-      window.location.href = "index.html";
+      window.location.href = REF_INICIO;
     }
 
     function leerPerfil() {
