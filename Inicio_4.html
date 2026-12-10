@@ -37,6 +37,14 @@
       flex-direction: column;
     }
 
+    .dock-icon-btn.tv-dpad-focus,
+    .tv-cat-chip.tv-dpad-focus,
+    .hero-gear-btn.tv-dpad-focus {
+      outline: 2px solid var(--cyan);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+      opacity: 1;
+    }
+
     /* CARRUSEL ARRIBA UN POQUITO MÁS ALTO */
     .hero-wrap {
       position: relative;
@@ -508,6 +516,10 @@
         <button type="button" class="tv-cat-chip" data-cat="terror">Terror</button>
         <button type="button" class="tv-cat-chip" data-cat="comedia">Comedia</button>
         <button type="button" class="tv-cat-chip" data-cat="drama">Drama</button>
+        <button type="button" class="tv-cat-chip" data-cat="novelas">Novelas</button>
+        <button type="button" class="tv-cat-chip" data-cat="movies">Movies</button>
+        <button type="button" class="tv-cat-chip" data-cat="peliculas">Películas</button>
+        <button type="button" class="tv-cat-chip" data-cat="series">Series</button>
       </div>
     </div>
 
@@ -522,6 +534,7 @@
         <span id="contadorPelisLabel">0 TÍTULOS</span>
       </div>
       <div class="cards-h-grid" id="gridPeliculas"></div>
+      <div id="filasPorCategoria" style="margin-top:8px; display:flex; flex-direction:column; gap:10px;"></div>
     </div>
 
     <!-- BARRA INFERIOR SIN FONDO, MÁS ABAJO Y LETRA CHICA -->
@@ -601,7 +614,7 @@
     ];
 
     const CALIDADES = ["AUTO", "720P", "480P"];
-    const ORDEN_CATS = ["todas", "accion", "terror", "comedia", "drama"];
+    const ORDEN_CATS = ["todas", "accion", "terror", "comedia", "drama", "novelas", "movies", "peliculas", "series"];
 
     let favTitulos = cargarFavs();
     let soloFavs = false;
@@ -697,13 +710,31 @@
       if (mejor >= 0) hlsPeli.currentLevel = mejor;
     }
 
+    function normalizarCatComparacion(raw) {
+      const s = String(raw || "peliculas")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "")
+        .trim();
+      if (!s || s === "todas" || s === "todos") return "todas";
+      if (s === "acciones") return "accion";
+      if (s === "comedias") return "comedia";
+      if (s === "dramas") return "drama";
+      if (s === "novela") return "novelas";
+      if (s === "movie" || s === "peli" || s === "pelis") return "peliculas";
+      if (s === "serie") return "series";
+      return s;
+    }
+
     function obtenerListaFiltrada() {
-      const cat = ORDEN_CATS[catIdx];
+      const cat = normalizarCatComparacion(ORDEN_CATS[catIdx] || "todas");
       const q = document.getElementById("tvSearchInput").value.trim().toLowerCase();
       return PELICULAS.filter((p) => {
+        const pCat = normalizarCatComparacion(p.cat);
         if (soloFavs && !esFavPeli(p.titulo)) return false;
-        if (cat !== "todas" && p.cat !== cat) return false;
-        if (q && !p.titulo.toLowerCase().includes(q) && !p.cat.toLowerCase().includes(q)) return false;
+        if (cat !== "todas" && pCat !== cat) return false;
+        if (q && !p.titulo.toLowerCase().includes(q) && !pCat.includes(q)) return false;
         return true;
       });
     }
@@ -723,7 +754,7 @@
       const idxEnLista = lista.findIndex((item) => item.titulo === peli.titulo);
       peliIdx = idxEnLista >= 0 ? idxEnLista : 0;
 
-      setVistaReproductorActiva(true);
+setVistaReproductorActiva(true);
       renderGridPeliculas();
 
       const vid = document.getElementById("videoPeli");
@@ -850,17 +881,36 @@
       renderGridPeliculas();
     };
 
-    document.querySelectorAll(".tv-cat-chip").forEach((chip) => {
-      chip.onclick = () => {
-        const idx = ORDEN_CATS.indexOf(chip.dataset.cat);
-        if (idx >= 0) catIdx = idx;
-        peliIdx = 0;
-        slideIdx = 0;
-        sincizarChipsCategoria();
-        renderHero();
-        renderGridPeliculas();
-      };
-    });
+    function activarCategoriaPorSlug(slugRaw) {
+      const slug = (typeof normalizarSlugCat === "function" && slugRaw !== "todas")
+        ? normalizarSlugCat(slugRaw)
+        : String(slugRaw || "todas").toLowerCase();
+      if (typeof asegurarChipEnStrip === "function" && slug !== "todas") {
+        asegurarChipEnStrip(slug);
+      }
+      let idx = ORDEN_CATS.indexOf(slug);
+      if (idx < 0) {
+        ORDEN_CATS.push(slug);
+        idx = ORDEN_CATS.length - 1;
+      }
+      catIdx = idx;
+      peliIdx = 0;
+      slideIdx = 0;
+      sincronizarChipsCategoria();
+      renderHero();
+      renderGridPeliculas();
+    }
+
+    function vincularEventosChipsCategoria() {
+      document.querySelectorAll(".tv-cat-chip").forEach((chip) => {
+        chip.onclick = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          activarCategoriaPorSlug(chip.dataset.cat);
+        };
+      });
+    }
+    vincularEventosChipsCategoria();
 
     document.getElementById("tvSearchInput").oninput = () => {
       renderHero();
@@ -873,7 +923,7 @@
       const lista = obtenerListaFiltrada();
       peliIdx = 0;
       slideIdx = 0;
-      sincizarChipsCategoria();
+      sincronizarChipsCategoria();
       renderHero();
       renderGridPeliculas();
       if (document.getElementById("zonaReproductorYRelacionados").classList.contains("visible") && lista[0]) {
@@ -930,6 +980,23 @@
     });
     vidEl.addEventListener("waiting", () => mostrarLoaderPeli("Cargando...", "Sincronizando video..."));
 
+    function crearTarjetaPelicula(p, esActiva) {
+      const saved = esFavPeli(p.titulo);
+      const card = document.createElement("div");
+      card.className = `peli-card ${esActiva ? "active" : ""}`;
+      card.innerHTML = `
+        <img class="peli-card-img" src="${p.img}" alt="${p.titulo}">
+        <button type="button" class="peli-fav-mini ${saved ? "saved" : ""}" title="Guardar">${saved ? "♥" : "♡"}</button>
+        <div class="peli-card-title">${p.titulo}</div>
+      `;
+      card.onclick = () => seleccionarPelicula(p);
+      card.querySelector(".peli-fav-mini").onclick = (ev) => {
+        ev.stopPropagation();
+        toggleFavPeli(p.titulo);
+      };
+      return card;
+    }
+
     function renderGridPeliculas() {
       const cat = ORDEN_CATS[catIdx];
       const lista = obtenerListaFiltrada();
@@ -939,7 +1006,9 @@
       document.getElementById("contadorPelisLabel").textContent = `${lista.length} TÍTULOS`;
 
       const grid = document.getElementById("gridPeliculas");
+      const filasCont = document.getElementById("filasPorCategoria");
       grid.innerHTML = "";
+      if (filasCont) filasCont.innerHTML = "";
 
       if (!lista.length) {
         grid.innerHTML = `<div class="peli-card-empty">No hay títulos cargados en esta selección todavía.</div>`;
@@ -947,21 +1016,52 @@
       }
 
       lista.forEach((p, idx) => {
-        const saved = esFavPeli(p.titulo);
-        const card = document.createElement("div");
-        card.className = `peli-card ${idx === peliIdx ? "active" : ""}`;
-        card.innerHTML = `
-          <img class="peli-card-img" src="${p.img}" alt="${p.titulo}">
-          <button type="button" class="peli-fav-mini ${saved ? "saved" : ""}" title="Guardar">${saved ? "♥" : "♡"}</button>
-          <div class="peli-card-title">${p.titulo}</div>
-        `;
-        card.onclick = () => seleccionarPelicula(p);
-        card.querySelector(".peli-fav-mini").onclick = (ev) => {
-          ev.stopPropagation();
-          toggleFavPeli(p.titulo);
-        };
-        grid.appendChild(card);
+        grid.appendChild(crearTarjetaPelicula(p, idx === peliIdx));
       });
+
+      if (filasCont && cat === "todas" && !soloFavs) {
+        const q = document.getElementById("tvSearchInput").value.trim().toLowerCase();
+        const baseCats = PELICULAS.filter((p) => {
+          if (q && !p.titulo.toLowerCase().includes(q) && !p.cat.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const grupos = new Map();
+        baseCats.forEach((p) => {
+          const k = String(p.cat || "peliculas").toLowerCase();
+          if (!grupos.has(k)) grupos.set(k, []);
+          grupos.get(k).push(p);
+        });
+
+        grupos.forEach((items, slug) => {
+          if (!items.length) return;
+          const bloque = document.createElement("div");
+          const tituloCat = (typeof formatearLabelCat === "function")
+            ? formatearLabelCat(slug)
+            : slug.toUpperCase();
+
+          const hdr = document.createElement("div");
+          hdr.className = "cat-header-mini";
+          hdr.style.marginBottom = "5px";
+          hdr.innerHTML = `<span>${tituloCat}</span><span>${items.length}</span>`;
+
+          const fila = document.createElement("div");
+          fila.className = "cards-h-grid";
+          items.forEach((p) => fila.appendChild(crearTarjetaPelicula(p, false)));
+
+          bloque.appendChild(hdr);
+          bloque.appendChild(fila);
+          filasCont.appendChild(bloque);
+        });
+      }
+    }
+
+    function rotarSlideHero() {
+      const hero = document.getElementById("carruselHero");
+      const slides = hero ? hero.querySelectorAll(".hero-slide") : [];
+      if (!slides.length) return;
+      slideIdx = (slideIdx + 1) % slides.length;
+      slides.forEach((el, i) => el.classList.toggle("active", i === slideIdx));
     }
 
     function renderHero() {
@@ -980,15 +1080,423 @@
       });
 
       clearInterval(timerSlide);
-      timerSlide = setInterval(() => {
-        slideIdx = (slideIdx + 1) % slides.length;
-        renderHero();
-      }, 4200);
+      timerSlide = setInterval(rotarSlideHero, 4200);
     }
+
+    // --- NAVEGACION LIMPIA POR CONTROL REMOTO (D-PAD) ---
+    let tvRowIdx = 0;
+    let tvColIdx = 0;
+    let navZona = "grid"; // "dock" | "cats" | "grid"
+    let dockIdx = 0;
+    let catNavIdx = 0;
+
+    function obtenerBotonesDock() {
+      return Array.from(document.querySelectorAll("#tvDockRow .dock-icon-btn"));
+    }
+
+    function obtenerChipsCat() {
+      return Array.from(document.querySelectorAll("#catsHStrip .tv-cat-chip"));
+    }
+
+    function obtenerFilasTarjetasTv() {
+      const filas = [];
+      const principal = Array.from(document.querySelectorAll("#gridPeliculas .peli-card"));
+      if (principal.length) filas.push(principal);
+      document.querySelectorAll("#filasPorCategoria .cards-h-grid").forEach((gridRow) => {
+        const cards = Array.from(gridRow.querySelectorAll(".peli-card"));
+        if (cards.length) filas.push(cards);
+      });
+      return filas;
+    }
+
+    function limpiarFocosTv() {
+      document.querySelectorAll(".peli-card").forEach((c) => c.classList.remove("active"));
+      document.querySelectorAll(".dock-icon-btn, .tv-cat-chip").forEach((el) => el.classList.remove("tv-dpad-focus"));
+    }
+
+    function enfocarZonaSuperior(zona, subIdx = 0) {
+      navZona = zona;
+      limpiarFocosTv();
+
+      if (zona === "dock") {
+        const btns = obtenerBotonesDock();
+        if (!btns.length) return;
+        dockIdx = ((subIdx % btns.length) + btns.length) % btns.length;
+        const b = btns[dockIdx];
+        b.classList.add("tv-dpad-focus");
+        try { b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); } catch (e) {}
+      } else if (zona === "cats") {
+        const chips = obtenerChipsCat();
+        if (!chips.length) return;
+        catNavIdx = ((subIdx % chips.length) + chips.length) % chips.length;
+        const c = chips[catNavIdx];
+        c.classList.add("tv-dpad-focus");
+        try { c.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); } catch (e) {}
+      }
+    }
+
+    function enfocarTarjetaEnFila(rowIdx, colIdx, hacerScrollVertical = true) {
+      const filas = obtenerFilasTarjetasTv();
+      if (!filas.length) return;
+      navZona = "grid";
+      document.querySelectorAll(".dock-icon-btn, .tv-cat-chip").forEach((el) => el.classList.remove("tv-dpad-focus"));
+
+      tvRowIdx = Math.max(0, Math.min(rowIdx, filas.length - 1));
+      const filaActual = filas[tvRowIdx];
+      tvColIdx = ((colIdx % filaActual.length) + filaActual.length) % filaActual.length;
+      if (tvRowIdx === 0) peliIdx = tvColIdx;
+
+      document.querySelectorAll(".peli-card").forEach((c) => c.classList.remove("active"));
+      const targetCard = filaActual[tvColIdx];
+      if (targetCard) {
+        targetCard.classList.add("active");
+        try {
+          targetCard.scrollIntoView({
+            behavior: "smooth",
+            block: hacerScrollVertical ? "center" : "nearest",
+            inline: "center"
+          });
+        } catch (e) {}
+      }
+    }
+
+    function activarElementoSuperiorEnfocado() {
+      if (navZona === "dock") {
+        const btns = obtenerBotonesDock();
+        if (btns[dockIdx]) btns[dockIdx].click();
+        return true;
+      }
+      if (navZona === "cats") {
+        const chips = obtenerChipsCat();
+        if (chips[catNavIdx]) {
+          chips[catNavIdx].click();
+          setTimeout(() => enfocarTarjetaEnFila(0, 0, true), 60);
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function abrirTarjetaEnfocadaTv() {
+      const filas = obtenerFilasTarjetasTv();
+      if (!filas.length) return;
+      const fila = filas[Math.min(tvRowIdx, filas.length - 1)] || [];
+      const card = fila[Math.min(tvColIdx, fila.length - 1)];
+      if (card) card.click();
+    }
+
+    document.addEventListener("keydown", (ev) => {
+      const playerVisible = document.getElementById("zonaReproductorYRelacionados").classList.contains("visible");
+      const searchInput = document.getElementById("tvSearchInput");
+      const searchOpen = document.getElementById("tvSearchStrip").classList.contains("open");
+
+      if (searchOpen && document.activeElement === searchInput) {
+        if (ev.key === "Escape" || ev.keyCode === 4) {
+          ev.preventDefault();
+          searchInput.blur();
+          document.getElementById("tvSearchStrip").classList.remove("open");
+          enfocarZonaSuperior("dock", 0);
+        }
+        return;
+      }
+
+      if (!playerVisible) {
+        if (navZona === "dock") {
+          if (ev.key === "ArrowRight" || ev.keyCode === 22) {
+            ev.preventDefault();
+            enfocarZonaSuperior("dock", dockIdx + 1);
+          } else if (ev.key === "ArrowLeft" || ev.keyCode === 21) {
+            ev.preventDefault();
+            enfocarZonaSuperior("dock", dockIdx - 1);
+          } else if (ev.key === "ArrowDown" || ev.keyCode === 20) {
+            ev.preventDefault();
+            enfocarZonaSuperior("cats", catNavIdx);
+          } else if (ev.key === "Enter" || ev.key === " " || ev.keyCode === 23 || ev.keyCode === 66) {
+            ev.preventDefault();
+            activarElementoSuperiorEnfocado();
+          }
+          return;
+        }
+
+        if (navZona === "cats") {
+          if (ev.key === "ArrowRight" || ev.keyCode === 22) {
+            ev.preventDefault();
+            enfocarZonaSuperior("cats", catNavIdx + 1);
+          } else if (ev.key === "ArrowLeft" || ev.keyCode === 21) {
+            ev.preventDefault();
+            enfocarZonaSuperior("cats", catNavIdx - 1);
+          } else if (ev.key === "ArrowUp" || ev.keyCode === 19) {
+            ev.preventDefault();
+            enfocarZonaSuperior("dock", dockIdx);
+          } else if (ev.key === "ArrowDown" || ev.keyCode === 20) {
+            ev.preventDefault();
+            enfocarTarjetaEnFila(0, tvColIdx, true);
+          } else if (ev.key === "Enter" || ev.key === " " || ev.keyCode === 23 || ev.keyCode === 66) {
+            ev.preventDefault();
+            activarElementoSuperiorEnfocado();
+          }
+          return;
+        }
+
+        if (ev.key === "ArrowRight" || ev.keyCode === 22) {
+          ev.preventDefault();
+          enfocarTarjetaEnFila(tvRowIdx, tvColIdx + 1, false);
+        } else if (ev.key === "ArrowLeft" || ev.keyCode === 21) {
+          ev.preventDefault();
+          enfocarTarjetaEnFila(tvRowIdx, tvColIdx - 1, false);
+        } else if (ev.key === "ArrowDown" || ev.keyCode === 20) {
+          ev.preventDefault();
+          enfocarTarjetaEnFila(tvRowIdx + 1, tvColIdx, true);
+        } else if (ev.key === "ArrowUp" || ev.keyCode === 19) {
+          ev.preventDefault();
+          if (tvRowIdx > 0) {
+            enfocarTarjetaEnFila(tvRowIdx - 1, tvColIdx, true);
+          } else {
+            const lower = document.getElementById("lowerStage");
+            if (lower && lower.scrollTop > 10) {
+              lower.scrollTo({ top: 0, behavior: "smooth" });
+            } else {
+              enfocarZonaSuperior("cats", catNavIdx);
+            }
+          }
+        } else if (ev.key === "Enter" || ev.key === " " || ev.keyCode === 23 || ev.keyCode === 66) {
+          ev.preventDefault();
+          abrirTarjetaEnfocadaTv();
+        }
+      } else {
+        if (ev.key === "ArrowDown" || ev.key === "Enter" || ev.keyCode === 23 || ev.keyCode === 66) {
+          ev.preventDefault();
+          mostrarBarraControlesTemporal();
+        } else if (ev.key === "ArrowRight" || ev.keyCode === 22) {
+          ev.preventDefault();
+          document.getElementById("btnBarNext").click();
+        } else if (ev.key === "ArrowLeft" || ev.keyCode === 21) {
+          ev.preventDefault();
+          const lista = obtenerListaFiltrada();
+          if (lista.length) {
+            peliIdx = ((peliIdx - 1) % lista.length + lista.length) % lista.length;
+            tvColIdx = peliIdx;
+            seleccionarPelicula(lista[peliIdx]);
+          }
+        } else if (ev.key === "Backspace" || ev.key === "Escape" || ev.keyCode === 4) {
+          ev.preventDefault();
+          setVistaReproductorActiva(false);
+          setTimeout(() => enfocarTarjetaEnFila(tvRowIdx, tvColIdx, false), 60);
+        }
+      }
+    });
 
     setVistaReproductorActiva(false);
     renderHero();
     renderGridPeliculas();
+    setTimeout(() => enfocarTarjetaEnFila(0, 0, false), 120);
   </script>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script>
+    (function () {
+      const SYNC_BROKERS = [
+        "wss://broker.emqx.io:8084/mqtt",
+        "wss://broker.hivemq.com:8884/mqtt",
+        "wss://test.mosquitto.org:8081/mqtt"
+      ];
+      const SYNC_TOPICS = [
+        "dnplus/canal5/live",
+        "dnplus/canal5/playlist",
+        "dnplus/canal5/DNPLUS-CANAL5-OFICIAL",
+        "canal5-dnplus-senal-vivo"
+      ];
+      const STORAGE_KEYS_SYNC = [
+        "dnplus_live_signal",
+        "dnplus_panel_channels_v6",
+        "dnplus_panel_channels_v5",
+        "dnplus_panel_channels_v4",
+        "dnplus_panel_channels_v3",
+        "dnplus_panel_channels_v2"
+      ];
+      const MOVIE_CATS = ["peliculas", "series", "drama", "accion", "terror", "comedia", "novelas", "movies", "family", "otros"];
+      const CAT_LABELS = {
+        todas: "Todas",
+        accion: "Acción",
+        terror: "Terror",
+        comedia: "Comedia",
+        drama: "Drama",
+        novelas: "Novelas",
+        movies: "Movies",
+        peliculas: "Películas",
+        series: "Series",
+        family: "Family",
+        otros: "Otros"
+      };
+      const FALLBACK_IMG = "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1200&q=75";
+      const PELICULAS_INICIALES = PELICULAS.map(p => ({ ...p }));
+
+      function normalizarSlugCat(raw) {
+        const s = String(raw || "peliculas")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-z0-9]+/g, "")
+          .trim();
+        if (!s || s === "todas" || s === "todos") return "peliculas";
+        if (s === "acciones") return "accion";
+        if (s === "comedias") return "comedia";
+        if (s === "dramas") return "drama";
+        if (s === "novela") return "novelas";
+        if (s === "movie" || s === "peli" || s === "pelis") return "peliculas";
+        if (s === "serie") return "series";
+        return s;
+      }
+
+      function formatearLabelCat(slug) {
+        if (CAT_LABELS[slug]) return CAT_LABELS[slug];
+        return slug.charAt(0).toUpperCase() + slug.slice(1);
+      }
+
+      function esContenidoEnVivo(item, urlStr, catStr) {
+        const title = String((item && (item.title || item.titulo)) || "").toLowerCase();
+        const typeField = String((item && (item.type || item.tipo || item.mode || item.streamType)) || "").toLowerCase();
+        if (item && (item.isLive === true || item.live === true || item.vivo === true)) return true;
+        if (/\b(live|vivo|en vivo|24\/7|24x7|canal|tv)\b/i.test(typeField)) return true;
+        if (/\b(en vivo|vivo|24\/7|24x7|canal \d+)\b/i.test(title)) return true;
+        if (/(\/live\/|\/vivo\/|stream_type=live|type=live)/i.test(urlStr)) return true;
+        return false;
+      }
+
+      function esPeliculaPanel(item) {
+        if (!item || !item.url) return false;
+        const url = String(item.url).trim();
+        const cat = normalizarSlugCat(item.category || item.cat || "");
+        if (esContenidoEnVivo(item, url, cat)) return false;
+        if (/\.(mp4|mkv|webm|m4v)(\?|$)/i.test(url)) return true;
+        return MOVIE_CATS.includes(cat) || ["accion", "terror", "comedia", "drama", "novelas", "movies", "peliculas", "series"].includes(cat);
+      }
+
+      function asegurarChipEnStrip(slug) {
+        const strip = document.getElementById("catsHStrip");
+        if (!strip || !slug || slug === "todas") return;
+        let btn = strip.querySelector(`.tv-cat-chip[data-cat="${slug}"]`);
+        if (!btn) {
+          btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tv-cat-chip";
+          btn.dataset.cat = slug;
+          btn.textContent = formatearLabelCat(slug);
+          btn.onclick = () => {
+            const idx = ORDEN_CATS.indexOf(slug);
+            if (idx >= 0) catIdx = idx;
+            peliIdx = 0;
+            slideIdx = 0;
+            sincronizarChipsCategoria();
+            renderHero();
+            renderGridPeliculas();
+          };
+          strip.appendChild(btn);
+        }
+        if (!ORDEN_CATS.includes(slug)) {
+          ORDEN_CATS.push(slug);
+        }
+      }
+
+      function sincronizarListaCategorias(listaPelis) {
+        ["todas", "accion", "terror", "comedia", "drama", "novelas", "movies", "peliculas", "series", "otros"].forEach(asegurarChipEnStrip);
+        listaPelis.forEach(p => {
+          if (p && p.cat) asegurarChipEnStrip(normalizarSlugCat(p.cat));
+        });
+        if (typeof vincularEventosChipsCategoria === "function") {
+          vincularEventosChipsCategoria();
+        }
+        if (typeof sincronizarChipsCategoria === "function") {
+          sincronizarChipsCategoria();
+        }
+      }
+
+      function aplicarDatosPanelPelis(payload) {
+        if (!payload) return;
+        const rawList = Array.isArray(payload)
+          ? payload
+          : (Array.isArray(payload.channels) ? payload.channels : null);
+        if (!rawList) return;
+
+        const recibidas = rawList.filter(esPeliculaPanel).map(item => {
+          const catSlug = normalizarSlugCat(item.category || item.cat || "peliculas");
+          return {
+            titulo: String(item.title || item.titulo || "Película").trim(),
+            cat: catSlug,
+            img: String(item.img || item.poster || "").trim() || FALLBACK_IMG,
+            url: String(item.url || "").trim()
+          };
+        });
+
+        const merged = new Map();
+        [...recibidas, ...PELICULAS_INICIALES].forEach(p => {
+          const key = `${String(p.titulo || "").toLowerCase()}::${String(p.url || "").trim()}`;
+          if (p.titulo && !merged.has(key)) {
+            merged.set(key, p);
+          }
+        });
+
+        PELICULAS.length = 0;
+        PELICULAS.push(...Array.from(merged.values()));
+
+        sincronizarListaCategorias(PELICULAS);
+        if (catIdx >= ORDEN_CATS.length) catIdx = 0;
+        slideIdx = 0;
+        peliIdx = 0;
+        if (typeof renderHero === "function") renderHero();
+        if (typeof renderGridPeliculas === "function") renderGridPeliculas();
+      }
+
+      function leerStorageInicialPelis() {
+        for (let i = 0; i < STORAGE_KEYS_SYNC.length; i++) {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS_SYNC[i]);
+            if (!raw) continue;
+            const parsed = JSON.parse(raw);
+            if (parsed) {
+              aplicarDatosPanelPelis(parsed);
+              return;
+            }
+          } catch (e) {}
+        }
+        sincronizarListaCategorias(PELICULAS);
+      }
+
+      function conectarMqttPelis() {
+        if (typeof mqtt === "undefined") return;
+        SYNC_BROKERS.forEach(brokerUrl => {
+          try {
+            const client = mqtt.connect(brokerUrl, {
+              clientId: "dnplus_inicio_" + Math.random().toString(16).slice(2, 10),
+              clean: true,
+              connectTimeout: 8000,
+              reconnectPeriod: 4000
+            });
+            client.on("connect", () => {
+              SYNC_TOPICS.forEach(t => client.subscribe(t));
+              client.publish("dnplus/canal5/sync_request", JSON.stringify({ from: "inicio", ts: Date.now() }));
+            });
+            client.on("message", (_topic, msg) => {
+              try {
+                const data = JSON.parse(msg.toString());
+                try { localStorage.setItem("dnplus_live_signal", msg.toString()); } catch (e) {}
+                aplicarDatosPanelPelis(data);
+              } catch (e) {}
+            });
+          } catch (e) {}
+        });
+      }
+
+      window.addEventListener("storage", (ev) => {
+        if (ev.newValue && STORAGE_KEYS_SYNC.includes(ev.key)) {
+          try { aplicarDatosPanelPelis(JSON.parse(ev.newValue)); } catch (e) {}
+        }
+      });
+
+      leerStorageInicialPelis();
+      conectarMqttPelis();
+    })();
+  </script>
+
 </body>
 </html>
