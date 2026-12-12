@@ -168,10 +168,6 @@
       color: var(--cyan);
       transform: scale(1.06);
     }
-    .dock-icon-btn.tv-paused {
-      opacity: 0.35;
-      cursor: default;
-    }
     .dock-icon-label {
       font-size: 0.56rem;
       font-weight: 700;
@@ -566,7 +562,7 @@
 <body>
   <div class="tv-root" id="tvRoot">
     <div class="hero-wrap" id="heroWrap">
-      <button type="button" class="hero-gear-btn" id="btnHeroPerfil" title="Volver a Index.html">⚙</button>
+      <button type="button" class="hero-gear-btn" id="btnHeroPerfil" title="Volver a index.html">⚙</button>
       <div class="hero-carousel" id="carruselHero"></div>
     </div>
 
@@ -580,7 +576,7 @@
           <span>🎬</span>
           <span class="dock-icon-label">Inicio</span>
         </button>
-        <button type="button" class="dock-icon-btn tv-paused" id="dockTv" title="TV (en pausa)">
+        <button type="button" class="dock-icon-btn" id="dockTv" title="TV">
           <span>📺</span>
           <span class="dock-icon-label">TV</span>
         </button>
@@ -677,8 +673,8 @@
 
   <script>
     const FAV_PELIS_KEY = "dnplus_fav_pelis_v1";
-    const REF_PERFIL = "Index.html";
-    const REF_TV = "";
+    const REF_PERFIL = "index.html";
+    const REF_TV = "Tv_2_2.html";
     const MAX_CARRUSEL = 6;
 
     const ITEMS_PRUEBA_INICIAL = [
