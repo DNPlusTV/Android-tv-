@@ -168,6 +168,10 @@
       color: var(--cyan);
       transform: scale(1.06);
     }
+    .dock-icon-btn.tv-paused {
+      opacity: 0.35;
+      cursor: default;
+    }
     .dock-icon-label {
       font-size: 0.56rem;
       font-weight: 700;
@@ -453,23 +457,6 @@
     }
     .dn-corner-info .src-tag { color: #38bdf8; }
 
-    .dn-yt-fallback-btn {
-      position: absolute;
-      top: 46px;
-      right: 12px;
-      z-index: 24;
-      display: none;
-      padding: 5px 10px;
-      border-radius: 8px;
-      background: rgba(220, 38, 38, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      color: #ffffff;
-      font-size: 0.7rem;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .dn-yt-fallback-btn.visible { display: inline-flex; }
-
     .dn-custom-bar {
       position: absolute;
       left: 0;
@@ -579,7 +566,7 @@
 <body>
   <div class="tv-root" id="tvRoot">
     <div class="hero-wrap" id="heroWrap">
-      <button type="button" class="hero-gear-btn" id="btnHeroPerfil" title="Abrir panel">⚙</button>
+      <button type="button" class="hero-gear-btn" id="btnHeroPerfil" title="Volver a Index.html">⚙</button>
       <div class="hero-carousel" id="carruselHero"></div>
     </div>
 
@@ -593,7 +580,7 @@
           <span>🎬</span>
           <span class="dock-icon-label">Inicio</span>
         </button>
-        <button type="button" class="dock-icon-btn" id="dockTv" title="TV">
+        <button type="button" class="dock-icon-btn tv-paused" id="dockTv" title="TV (en pausa)">
           <span>📺</span>
           <span class="dock-icon-label">TV</span>
         </button>
@@ -606,18 +593,17 @@
       <div class="cats-h-strip" id="catsHStrip">
         <button type="button" class="tv-cat-chip active" data-cat="todas">Todas</button>
         <button type="button" class="tv-cat-chip" data-cat="series">Series</button>
-        <button type="button" class="tv-cat-chip" data-cat="tvenvivo">Tv en vivo</button>
       </div>
     </div>
 
     <div class="tv-search-strip" id="tvSearchStrip">
-      <input type="text" class="tv-search-input" id="tvSearchInput" placeholder="Buscar serie, canal o categoría..." />
+      <input type="text" class="tv-search-input" id="tvSearchInput" placeholder="Buscar película, serie o categoría..." />
     </div>
 
     <div class="lower-stage" id="lowerStage">
       <div class="cat-header-mini">
         <span id="catActualLabel">CATEGORÍA: TODAS</span>
-        <span id="contadorPelisLabel">3 TÍTULOS</span>
+        <span id="contadorPelisLabel">2 TÍTULOS</span>
       </div>
       <div class="cards-h-grid" id="gridPeliculas"></div>
       <div id="filasPorCategoria" style="display:flex; flex-direction:column; gap:10px;"></div>
@@ -631,7 +617,6 @@
             <span class="src-tag" id="dnSrcTag">INICIO</span>
             <span id="dnCornerTitle">Reproducción</span>
           </div>
-          <button type="button" class="dn-yt-fallback-btn" id="dnYtFallbackBtn">Abrir en YouTube</button>
 
           <div class="dn-embed-crop" id="dnEmbedCrop">
             <iframe
@@ -692,12 +677,8 @@
 
   <script>
     const FAV_PELIS_KEY = "dnplus_fav_pelis_v1";
-    const REF_PERFIL = "Panel_index_2.html";
-    const REF_TV = "Tv_2_2.html";
-    const SYNC_STATE_KEY = "dnplus_panel_v2_state";
-    const SYNC_MSG_KEY = "dnplus_panel_v2_msg";
-    const MQTT_BROKER_WSS = "wss://broker.emqx.io:8084/mqtt";
-    const MQTT_TOPICS = ["dnplus/panel_v2/#", "dnplus/emisor/#"];
+    const REF_PERFIL = "Index.html";
+    const REF_TV = "";
     const MAX_CARRUSEL = 6;
 
     const ITEMS_PRUEBA_INICIAL = [
@@ -714,13 +695,6 @@
         img: "https://i.postimg.cc/6pbc40dK/IMG-c030c180-de51-4f23-8cf6-4485eb190d7b.jpg",
         video: "https://cdn.jwplayer.com:443/manifests/1rHhXE0r.m3u8",
         format: "m3u8"
-      },
-      {
-        titulo: "Disney jr",
-        cat: "tvenvivo",
-        img: "https://i.postimg.cc/9fzfzFKP/IMG-04836fe0-9bdd-40ec-9fe7-01079b7f324e.jpg",
-        video: "047tQSdtKxE",
-        format: "youtube"
       }
     ];
 
@@ -740,8 +714,6 @@
     let dnTotalDurationSec = 0;
     let dnPollInterval = null;
     let dnHlsInstance = null;
-    let dnCurrentYtId = "";
-    let dnYtErrorTimer = null;
 
     function cargarFavs() {
       try {
@@ -798,6 +770,10 @@
       }
     }
 
+    function esCategoriaTv(slug) {
+      return ["tvenvivo", "tv", "canaltv", "canaldetv"].includes(slug);
+    }
+
     function normalizarCat(raw) {
       const s = String(raw || "series")
         .toLowerCase()
@@ -806,13 +782,13 @@
         .replace(/[^a-z0-9]+/g, "")
         .trim();
       if (!s || s === "todos" || s === "todas") return "todas";
-      if (s === "tvenvivo" || s === "tv" || s === "canaltv" || s === "canaldetv") return "tvenvivo";
+      if (esCategoriaTv(s)) return "tvenvivo";
       return s;
     }
 
     function labelCat(slug) {
       if (slug === "todas") return "Todas";
-      if (slug === "tvenvivo") return "Tv en vivo";
+      if (esCategoriaTv(slug)) return "TV";
       return slug.charAt(0).toUpperCase() + slug.slice(1);
     }
 
@@ -865,12 +841,6 @@
       if (el) el.classList.toggle("active", Boolean(active));
     }
 
-    function setYtFallbackVisible(visible, ytId = "") {
-      dnCurrentYtId = ytId || "";
-      const btn = document.getElementById("dnYtFallbackBtn");
-      if (btn) btn.classList.toggle("visible", Boolean(visible && dnCurrentYtId));
-    }
-
     async function activarModoHorizontal() {
       const shell = document.getElementById("dnHiddenPlayerShell");
       shell.classList.add("open");
@@ -896,8 +866,6 @@
 
     function detenerReproductorHorizontal() {
       clearInterval(dnPollInterval);
-      clearTimeout(dnYtErrorTimer);
-      setYtFallbackVisible(false, "");
       if (dnHlsInstance) {
         try { dnHlsInstance.destroy(); } catch (e) {}
         dnHlsInstance = null;
@@ -910,11 +878,7 @@
         video.classList.remove("active");
       }
       const frame = document.getElementById("dnVideoFrame");
-      if (frame) {
-        frame.onload = null;
-        frame.onerror = null;
-        frame.src = "";
-      }
+      if (frame) frame.src = "";
       document.getElementById("dnEmbedCrop").classList.remove("active");
       setBlackCurtain(false);
     }
@@ -1108,22 +1072,8 @@
       }
 
       dnCurrentMode = "iframe";
-      setYtFallbackVisible(false, "");
       document.getElementById("dnEmbedCrop").classList.add("active");
       const frame = document.getElementById("dnVideoFrame");
-
-      if (tipo === "youtube") {
-        dnYtErrorTimer = setTimeout(() => {
-          if (dnCurrentMode === "iframe" && dnCurrentTimeSec === 0) {
-            setYtFallbackVisible(true, codigo);
-          }
-        }, 7000);
-      }
-
-      frame.onerror = () => {
-        if (tipo === "youtube") setYtFallbackVisible(true, codigo);
-      };
-
       frame.onload = () => {
         setTimeout(() => setBlackCurtain(false), 350);
         try { frame.contentWindow.postMessage(JSON.stringify({ event: "listening" }), "*"); } catch (e) {}
@@ -1144,7 +1094,9 @@
       const cont = document.getElementById("carruselHero");
       clearInterval(slideTimer);
       cont.innerHTML = "";
-      const lista = carruselItems.slice(0, MAX_CARRUSEL);
+      const lista = carruselItems
+        .filter((it) => !esCategoriaTv(normalizarCat(it && it.cat)))
+        .slice(0, MAX_CARRUSEL);
 
       lista.forEach((item, i) => {
         const slide = document.createElement("div");
@@ -1171,7 +1123,7 @@
     }
 
     function asegurarCategoriaChip(slug) {
-      if (!slug || slug === "todas") return;
+      if (!slug || slug === "todas" || esCategoriaTv(slug)) return;
       const strip = document.getElementById("catsHStrip");
       if (!strip.querySelector(`.tv-cat-chip[data-cat="${slug}"]`)) {
         const btn = document.createElement("button");
@@ -1185,7 +1137,8 @@
     }
 
     function seleccionarCategoriaChip(slug) {
-      categoriaActiva = normalizarCat(slug || "todas");
+      const normal = normalizarCat(slug || "todas");
+      categoriaActiva = esCategoriaTv(normal) ? "todas" : normal;
       document.querySelectorAll("#catsHStrip .tv-cat-chip").forEach((c) => {
         c.classList.toggle("active", c.dataset.cat === categoriaActiva);
       });
@@ -1199,6 +1152,7 @@
       const img = String(rawItem.img || rawItem.poster || rawItem.imagen || "").trim();
       const cat = normalizarCat(rawItem.cat || rawItem.category || "series");
       const format = rawItem.format || rawItem.formato || "auto";
+      if (esCategoriaTv(cat)) return null;
       if (!titulo && !video) return null;
       return { titulo: titulo || "Sin título", cat: cat === "todas" ? "series" : cat, img, video, format };
     }
@@ -1218,8 +1172,9 @@
       recibirLista(data) {
         if (!data) return;
         if (Array.isArray(data)) {
-          data.forEach((it) => incorporarElementoCatalogo(it));
-          const cands = data.filter((x) => x && x.img && (x.video || x.url));
+          const soloNoTv = data.filter((it) => !esCategoriaTv(normalizarCat(it && (it.cat || it.category))));
+          soloNoTv.forEach((it) => incorporarElementoCatalogo(it));
+          const cands = soloNoTv.filter((x) => x && x.img && (x.video || x.url));
           if (cands.length) {
             carruselItems = cands.slice(0, MAX_CARRUSEL).map((it) => ({
               titulo: it.titulo || it.title || it.name,
@@ -1233,18 +1188,20 @@
           }
         } else {
           if (Array.isArray(data.carrusel) && data.carrusel.length) {
-            carruselItems = data.carrusel.slice(0, MAX_CARRUSEL).map((it) => ({
-              titulo: it.titulo || it.title,
-              cat: normalizarCat(it.cat || it.category || "series"),
-              img: it.img || it.poster,
-              video: it.video || it.url,
-              format: it.format || "auto"
-            }));
-            slideIdx = 0;
-            renderCarrusel();
+            const cands = data.carrusel.filter((it) => !esCategoriaTv(normalizarCat(it && (it.cat || it.category))));
+            if (cands.length) {
+              carruselItems = cands.slice(0, MAX_CARRUSEL).map((it) => ({
+                titulo: it.titulo || it.title,
+                cat: normalizarCat(it.cat || it.category || "series"),
+                img: it.img || it.poster,
+                video: it.video || it.url,
+                format: it.format || "auto"
+              }));
+              slideIdx = 0;
+              renderCarrusel();
+            }
           }
           if (Array.isArray(data.peliculas)) data.peliculas.forEach((it) => incorporarElementoCatalogo(it));
-          if (Array.isArray(data.tv)) data.tv.forEach((it) => incorporarElementoCatalogo(it));
           if (Array.isArray(data.items)) data.items.forEach((it) => incorporarElementoCatalogo(it));
           if (data.item) this.recibirUno(data.item);
         }
@@ -1253,9 +1210,10 @@
 
       recibirUno(rawItem) {
         if (!rawItem) return;
-        incorporarElementoCatalogo(rawItem);
         const limpio = normalizarEntradaCatalogo(rawItem);
-        if (limpio && limpio.img && limpio.video) {
+        if (!limpio) return;
+        incorporarElementoCatalogo(limpio);
+        if (limpio.img && limpio.video) {
           const existe = carruselItems.findIndex((s) => s.titulo.toLowerCase() === limpio.titulo.toLowerCase());
           if (existe >= 0) carruselItems[existe] = limpio;
           else if (carruselItems.length < MAX_CARRUSEL) carruselItems.push(limpio);
@@ -1268,6 +1226,7 @@
 
       crearCategoria(catNombre) {
         const slug = normalizarCat(catNombre);
+        if (esCategoriaTv(slug)) return;
         asegurarCategoriaChip(slug);
         seleccionarCategoriaChip(slug);
       },
@@ -1310,6 +1269,7 @@
     function obtenerFiltrados() {
       const q = document.getElementById("tvSearchInput").value.trim().toLowerCase();
       return catalogoItems.filter((item) => {
+        if (esCategoriaTv(item.cat)) return false;
         if (soloFavs && !esFav(item.titulo)) return false;
         if (categoriaActiva !== "todas" && item.cat !== categoriaActiva) return false;
         if (q && !item.titulo.toLowerCase().includes(q) && !item.cat.toLowerCase().includes(q)) return false;
@@ -1354,11 +1314,11 @@
       });
     }
 
+    const inicioBroadcastChannel = (typeof BroadcastChannel !== "undefined")
+      ? new BroadcastChannel("dnplus_emisor_canal")
+      : null;
+
     function procesarMensajePuente(msg) {
-      if (!msg) return;
-      if (typeof msg === "string") {
-        try { msg = JSON.parse(msg); } catch (e) { return; }
-      }
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "DNPLUS_EMISOR_LISTA" && window.DNPlusEmisor) window.DNPlusEmisor.recibirLista(msg.payload);
       if (msg.type === "DNPLUS_EMISOR_UNO" && window.DNPlusEmisor) window.DNPlusEmisor.recibirUno(msg.payload);
@@ -1369,60 +1329,8 @@
       }
     }
 
-    const inicioBroadcastChannel = (typeof BroadcastChannel !== "undefined")
-      ? new BroadcastChannel("dnplus_emisor_canal")
-      : null;
     if (inicioBroadcastChannel) {
       inicioBroadcastChannel.onmessage = (ev) => procesarMensajePuente(ev && ev.data);
-    }
-
-    const panelV2Bc = (typeof BroadcastChannel !== "undefined")
-      ? new BroadcastChannel("dnplus_panel_v2_bc")
-      : null;
-    if (panelV2Bc) {
-      panelV2Bc.onmessage = (ev) => procesarMensajePuente(ev && ev.data);
-    }
-
-    function cargarEstadoPanelInicial() {
-      try {
-        const stateRaw = localStorage.getItem(SYNC_STATE_KEY);
-        if (stateRaw) {
-          const st = JSON.parse(stateRaw);
-          if (st && Array.isArray(st.items) && st.items.length) {
-            window.DNPlusEmisor.recibirLista({
-              peliculas: st.items.map((c) => ({
-                titulo: c.title, cat: c.category, img: c.img, video: c.url, format: c.format
-              })),
-              carrusel: st.items.filter((c) => c.img && c.url).slice(0, MAX_CARRUSEL).map((c) => ({
-                titulo: c.title, cat: c.category, img: c.img, video: c.url, format: c.format
-              }))
-            });
-          }
-        }
-        const msgRaw = localStorage.getItem(SYNC_MSG_KEY) || localStorage.getItem("dnplus_emisor_bridge_msg");
-        if (msgRaw) {
-          const m = JSON.parse(msgRaw);
-          if (m && m.type === "DNPLUS_EMISOR_LISTA") procesarMensajePuente(m);
-        }
-      } catch (e) {}
-    }
-
-    function iniciarMqttInicio() {
-      if (typeof mqtt === "undefined" || !mqtt.connect) return;
-      try {
-        const client = mqtt.connect(MQTT_BROKER_WSS, {
-          clientId: "dnplus_inicio_" + Math.random().toString(16).slice(2, 10),
-          clean: true,
-          reconnectPeriod: 3500,
-          connectTimeout: 8000
-        });
-        client.on("connect", () => {
-          MQTT_TOPICS.forEach((t) => client.subscribe(t, { qos: 0 }));
-        });
-        client.on("message", (_topic, payload) => {
-          try { procesarMensajePuente(JSON.parse(payload.toString("utf8"))); } catch (e) {}
-        });
-      } catch (e) {}
     }
 
     window.addEventListener("message", (event) => {
@@ -1434,7 +1342,6 @@
             if (typeof data.info.duration === "number" && data.info.duration > 0) dnTotalDurationSec = data.info.duration;
             if (data.info.playerState === 1) {
               dnIsPlaying = true;
-              setYtFallbackVisible(false, "");
               document.getElementById("dnBtnPlayPause").textContent = "❚❚";
             } else if (data.info.playerState === 2) {
               dnIsPlaying = false;
@@ -1450,8 +1357,8 @@
 
     window.addEventListener("storage", (ev) => {
       if (!ev || !ev.newValue) return;
-      if (ev.key === "dnplus_emisor_bridge_msg" || ev.key === SYNC_MSG_KEY) {
-        procesarMensajePuente(ev.newValue);
+      if (ev.key === "dnplus_emisor_bridge_msg") {
+        try { procesarMensajePuente(JSON.parse(ev.newValue)); } catch (e) {}
       }
       if (ev.key === "dnplus_tv_signal" || ev.key === "dnplus_live_signal") {
         try {
@@ -1483,11 +1390,6 @@
     document.getElementById("dnFloatingShowBar").onclick = toggleBarraHorizontal;
     document.getElementById("dnBtnFullscreen").onclick = alternarPantallaCompletaHorizontal;
     document.getElementById("dnTouchShield").onclick = togglePlayPauseHorizontal;
-    document.getElementById("dnYtFallbackBtn").onclick = (e) => {
-      e.stopPropagation();
-      if (!dnCurrentYtId) return;
-      navegarA(`https://m.youtube.com/watch?v=${encodeURIComponent(dnCurrentYtId)}`);
-    };
 
     document.getElementById("dockBuscar").onclick = () => {
       const strip = document.getElementById("tvSearchStrip");
@@ -1500,7 +1402,10 @@
       document.getElementById("dockFavs").classList.remove("active");
       renderTodo();
     };
-    document.getElementById("dockTv").onclick = () => navegarA(REF_TV);
+    document.getElementById("dockTv").onclick = (e) => {
+      e.preventDefault();
+      if (REF_TV) navegarA(REF_TV);
+    };
     document.getElementById("dockFavs").onclick = () => {
       soloFavs = !soloFavs;
       document.getElementById("dockFavs").classList.toggle("active", soloFavs);
@@ -1526,10 +1431,8 @@
       }
     });
 
-    cargarEstadoPanelInicial();
     renderCarrusel();
     renderTodo();
-    iniciarMqttInicio();
   </script>
 </body>
 </html>
