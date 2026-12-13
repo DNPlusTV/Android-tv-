@@ -344,9 +344,27 @@
     </div>
 
     <div class="tv-overlay-menu-panel hidden" id="tvMenuPanel">
-      <div class="cats-column">
+      <div class="cats-column" id="tvCatsColumn">
         <div class="brand-mini-title">DNPlus TV</div>
         <button type="button" class="tv-cat-item-btn active" data-cat="todos">Todos los canales</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="canalespremium">Canales premium</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="deportes">Deportes</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="novelas">Novelas</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="paraguay">Paraguay</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="mexico">México</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="argentina">Argentina</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="colombia">Colombia</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="peru">Perú</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="uruguay">Uruguay</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="salvador">Salvador</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="bolivia">Bolivia</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="chile">Chile</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="venezuela">Venezuela</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="espana">España</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="ecuador">Ecuador</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="panama">Panamá</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="brasil">Brasil</button>
+        <button type="button" class="tv-cat-item-btn" data-cat="italia">Italia</button>
         <button type="button" class="tv-cat-item-btn" data-cat="tv">Canal de TV</button>
       </div>
 
@@ -380,25 +398,51 @@
     let tv2CurrentMode = "native";
     let tv2Hls = null;
 
-    function esContenidoNoTv(rawCat) {
-      const s = String(rawCat || "")
+    function slugCat(raw) {
+      return String(raw || "tv")
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/[^a-z0-9]+/g, "")
         .trim();
+    }
+
+    function esContenidoNoTv(rawCat) {
+      const s = slugCat(rawCat);
       return ["peliculas", "pelicula", "peli", "series", "serie", "movies", "movie"].includes(s);
     }
 
     function normalizarCategoriaTv(raw) {
-      const s = String(raw || "tv")
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/g, "")
-        .trim();
-      if (s === "todos" || s === "todas") return "todos";
-      return "tv";
+      const s = slugCat(raw || "tv");
+      if (!s || s === "todos" || s === "todas" || s === "general") return "tv";
+      return s;
+    }
+
+    function etiquetaCategoria(slug, fallback) {
+      if (fallback && String(fallback).trim()) return String(fallback).trim();
+      const mapa = {
+        todos: "Todos los canales",
+        canalespremium: "Canales premium",
+        deportes: "Deportes",
+        novelas: "Novelas",
+        paraguay: "Paraguay",
+        mexico: "México",
+        argentina: "Argentina",
+        colombia: "Colombia",
+        peru: "Perú",
+        uruguay: "Uruguay",
+        salvador: "Salvador",
+        bolivia: "Bolivia",
+        chile: "Chile",
+        venezuela: "Venezuela",
+        espana: "España",
+        ecuador: "Ecuador",
+        panama: "Panamá",
+        brasil: "Brasil",
+        italia: "Italia",
+        tv: "Canal de TV"
+      };
+      return mapa[slug] || slug;
     }
 
     function cargarCanalesGuardados() {
@@ -429,15 +473,9 @@
       if (/^(https?:|file:|content:|about:)/i.test(limpio)) {
         return limpio;
       }
-      try {
-        const base = window.location.href || "";
-        if (/^https?:\/\/localhost(?::\d+)?\/?$/i.test(base)) {
-          return limpio.replace(/^\.?\//, "");
-        }
-        return new URL(limpio, base).href;
-      } catch (e) {
-        return limpio.replace(/^\.?\//, "");
-      }
+      const [rutaArchivo, query] = limpio.split("?");
+      const archivoLimpio = rutaArchivo.replace(/^\/+/, "");
+      return query ? `${archivoLimpio}?${query}` : archivoLimpio;
     }
 
     function navegarA(destino) {
@@ -632,8 +670,9 @@
       if (!url) return null;
 
       const category = normalizarCategoriaTv(rawCat || "tv");
+      const catLabel = etiquetaCategoria(category, rawItem.catLabel || (typeof rawCat === "string" ? rawCat : ""));
       const format = rawItem.format || rawItem.formato || "auto";
-      const entry = { title, url, category: category === "todos" ? "tv" : category, format };
+      const entry = { title, url, category, catLabel, format };
 
       const idx = canales.findIndex(x => x.url === entry.url && x.title === entry.title);
       if (idx >= 0) {
@@ -641,6 +680,7 @@
       }
       canales.unshift(entry);
       guardarCanalesLocal();
+      sincronizarBotonesCategorias();
       renderCanales();
 
       if (autoPlay) {
@@ -650,10 +690,43 @@
       return entry;
     }
 
+    function sincronizarBotonesCategorias() {
+      const col = document.getElementById("tvCatsColumn");
+      if (!col) return;
+      const existentes = new Set(
+        Array.from(col.querySelectorAll(".tv-cat-item-btn")).map(b => b.dataset.cat)
+      );
+      canales.forEach(c => {
+        const slug = normalizarCategoriaTv(c.category);
+        if (!existentes.has(slug)) {
+          existentes.add(slug);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tv-cat-item-btn";
+          btn.dataset.cat = slug;
+          btn.textContent = etiquetaCategoria(slug, c.catLabel);
+          col.appendChild(btn);
+        }
+      });
+
+      col.querySelectorAll(".tv-cat-item-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.cat === catFiltro);
+        btn.onclick = () => {
+          col.querySelectorAll(".tv-cat-item-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          catFiltro = btn.dataset.cat;
+          canalIdx = 0;
+          renderCanales();
+          const lista = obtenerCanalesFiltrados();
+          if (lista.length) reproducirCanal(lista[0]);
+        };
+      });
+    }
+
     function obtenerCanalesFiltrados() {
       return canales.filter(c => {
-        if (catFiltro !== "todos") return c.category === catFiltro;
-        return true;
+        if (catFiltro === "todos") return true;
+        return normalizarCategoriaTv(c.category) === catFiltro;
       });
     }
 
@@ -661,7 +734,8 @@
       const lista = obtenerCanalesFiltrados();
       const cont = document.getElementById("tvChannelsList");
       cont.innerHTML = "";
-      document.getElementById("chColTitle").textContent = `CANALES TV (${lista.length})`;
+      const nombreCat = catFiltro === "todos" ? "CANALES DE TV" : etiquetaCategoria(catFiltro).toUpperCase();
+      document.getElementById("chColTitle").textContent = `${nombreCat} (${lista.length})`;
 
       if (!lista.length) {
         cont.innerHTML = `<div style="padding: 14px; font-size: 0.72rem; color: var(--muted);">Esperando canales de TV desde el panel emisor.</div>`;
@@ -724,6 +798,16 @@
 
     function cargarSenalInicial() {
       try {
+        const params = new URLSearchParams(window.location.search);
+        const qUrl = params.get("tv_url") || params.get("url") || params.get("video");
+        if (qUrl) {
+          incorporarRecibido({
+            title: params.get("tv_title") || params.get("title") || qUrl,
+            url: qUrl,
+            category: params.get("tv_cat") || params.get("cat") || "tv",
+            format: params.get("tv_format") || params.get("format") || "auto"
+          }, true);
+        }
         const msgRaw = localStorage.getItem(SYNC_MSG_KEY);
         if (msgRaw) procesarSenalEmisor(msgRaw);
         const bridgeRaw = localStorage.getItem("dnplus_emisor_bridge_msg");
@@ -804,18 +888,6 @@
       reproducirCanal(lista[canalIdx]);
     };
 
-    document.querySelectorAll(".tv-cat-item-btn").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".tv-cat-item-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        catFiltro = btn.dataset.cat;
-        canalIdx = 0;
-        renderCanales();
-        const lista = obtenerCanalesFiltrados();
-        if (lista.length) reproducirCanal(lista[0]);
-      };
-    });
-
     document.getElementById("btnTv2Play").onclick = (e) => { e.stopPropagation(); togglePlayTv2(); };
     document.getElementById("btnTv2Mute").onclick = (e) => { e.stopPropagation(); toggleMuteTv2(); };
     document.getElementById("btnTv2Full").onclick = (e) => { e.stopPropagation(); toggleFullTv2(); };
@@ -831,6 +903,7 @@
       }
     });
 
+    sincronizarBotonesCategorias();
     cargarSenalInicial();
     renderCanales();
     if (canales.length) {
