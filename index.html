@@ -63,22 +63,31 @@
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    .hero-gear-btn {
+    .hero-top-actions {
       position: absolute;
       top: 8px;
       right: 12px;
       z-index: 12;
-      width: 32px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hero-gear-btn {
       height: 32px;
+      min-width: 32px;
+      padding: 0 9px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.24);
-      background: rgba(7, 11, 20, 0.74);
+      background: rgba(7, 11, 20, 0.78);
       color: #ffffff;
-      font-size: 0.96rem;
+      font-size: 0.74rem;
+      font-weight: 800;
       line-height: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 4px;
       cursor: pointer;
     }
     .hero-gear-btn:hover { color: var(--cyan); border-color: var(--cyan); }
@@ -562,7 +571,10 @@
 <body>
   <div class="tv-root" id="tvRoot">
     <div class="hero-wrap" id="heroWrap">
-      <button type="button" class="hero-gear-btn" id="btnHeroPerfil" title="Volver a index.html">⚙</button>
+      <div class="hero-top-actions">
+        <button type="button" class="hero-gear-btn" id="btnHeroPanel" title="Abrir Panel_index_3.html">Panel</button>
+        <button type="button" class="hero-gear-btn" id="btnHeroPerfil" title="Recargar index.html">⚙</button>
+      </div>
       <div class="hero-carousel" id="carruselHero"></div>
     </div>
 
@@ -674,6 +686,7 @@
   <script>
     const FAV_PELIS_KEY = "dnplus_fav_pelis_v1";
     const REF_PERFIL = "index.html";
+    const REF_PANEL = "Panel_index_3.html";
     const REF_TV = "Tv_2_2.html";
     const MAX_CARRUSEL = 6;
 
@@ -737,15 +750,9 @@
       if (/^(https?:|file:|content:|about:)/i.test(limpio)) {
         return limpio;
       }
-      try {
-        const base = window.location.href || "";
-        if (/^https?:\/\/localhost(?::\d+)?\/?$/i.test(base)) {
-          return limpio.replace(/^\.?\//, "");
-        }
-        return new URL(limpio, base).href;
-      } catch (e) {
-        return limpio.replace(/^\.?\//, "");
-      }
+      const [rutaArchivo, query] = limpio.split("?");
+      const archivoLimpio = rutaArchivo.replace(/^\/+/, "");
+      return query ? `${archivoLimpio}?${query}` : archivoLimpio;
     }
 
     function navegarA(destino) {
@@ -1310,6 +1317,51 @@
       });
     }
 
+    function cargarSenalInicialInicio() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const hUrl = params.get("h_url");
+        if (hUrl) {
+          const itemUrl = {
+            titulo: params.get("h_title") || hUrl,
+            cat: params.get("h_cat") || "peliculas",
+            video: hUrl,
+            format: params.get("h_format") || "auto"
+          };
+          window.DNPlusEmisor.recibirUno(itemUrl);
+          abrirReproductorHorizontal(itemUrl, params.get("h_sec") || "INICIO");
+        }
+
+        const sigRaw = localStorage.getItem("dnplus_tv_signal") || localStorage.getItem("dnplus_live_signal");
+        if (sigRaw) {
+          const d = JSON.parse(sigRaw);
+          if (d && Array.isArray(d.channels) && d.channels.length) {
+            window.DNPlusEmisor.recibirLista({
+              peliculas: d.channels.map((c) => ({
+                titulo: c.title,
+                cat: c.category,
+                img: c.img,
+                video: c.url,
+                format: c.format
+              })),
+              carrusel: d.channels.filter((c) => c.img && c.url).slice(0, MAX_CARRUSEL).map((c) => ({
+                titulo: c.title,
+                cat: c.category,
+                img: c.img,
+                video: c.url,
+                format: c.format
+              }))
+            });
+          }
+        }
+
+        const bridgeRaw = localStorage.getItem("dnplus_emisor_bridge_msg");
+        if (bridgeRaw) {
+          procesarMensajePuente(JSON.parse(bridgeRaw));
+        }
+      } catch (e) {}
+    }
+
     const inicioBroadcastChannel = (typeof BroadcastChannel !== "undefined")
       ? new BroadcastChannel("dnplus_emisor_canal")
       : null;
@@ -1376,6 +1428,7 @@
       }
     });
 
+    document.getElementById("btnHeroPanel").onclick = (e) => { e.stopPropagation(); navegarA(REF_PANEL); };
     document.getElementById("btnHeroPerfil").onclick = (e) => { e.stopPropagation(); navegarA(REF_PERFIL); };
     document.getElementById("dnBtnCerrarPlayer").onclick = cerrarReproductorHorizontal;
     document.getElementById("dnBtnBarBack").onclick = cerrarReproductorHorizontal;
@@ -1429,6 +1482,7 @@
 
     renderCarrusel();
     renderTodo();
+    cargarSenalInicialInicio();
   </script>
 </body>
 </html>
